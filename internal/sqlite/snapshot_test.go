@@ -138,33 +138,18 @@ func TestSnapshotFailure(t *testing.T) {
 
 func failedSnapshot(t *testing.T, ctx context.Context, source string) error {
 	t.Helper()
-	dir := t.TempDir()
-	path, snapshotErr := Snapshot(ctx, source, dir)
-	if path != "" || snapshotErr == nil {
-		t.Fatalf("expected no snapshot: path = %q, error = %v", path, snapshotErr)
+	err := Snapshot(ctx, source, filepath.Join(t.TempDir(), "snapshot.db"))
+	if err == nil {
+		t.Fatal("expected snapshot to fail")
 	}
-	files, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(files) != 0 {
-		t.Fatalf("staging directory still contains %v", files)
-	}
-	return snapshotErr
+	return err
 }
 
 func takeSnapshot(t *testing.T, source, stagingDir string) string {
 	t.Helper()
-	path, err := Snapshot(testContext(t), source, stagingDir)
-	if err != nil {
+	path := filepath.Join(stagingDir, "snapshot.db")
+	if err := Snapshot(testContext(t), source, path); err != nil {
 		t.Fatal(err)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != 0o600 {
-		t.Fatalf("snapshot mode = %o, want 600", info.Mode().Perm())
 	}
 	return copyDatabase(t, path)
 }

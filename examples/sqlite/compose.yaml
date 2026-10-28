@@ -7,11 +7,21 @@ services:
     environment:
       TMPDIR: /writer
       DB_CHORES_TEST_READONLY_ROOT: /source
+      DB_CHORES_TEST_OUTPUT_ROOT: /publication
+      DB_CHORES_TEST_DISK_FULL_ROOT: /disk-full
     volumes:
+      # Run the tests against the checkout without modifying it.
       - ../..:/src:ro
+      # Test atomic backup replacement on a writable bind mount.
+      - .:/publication
+      # Create live SQLite fixtures, including WAL files.
       - fixtures:/writer
+      # Read the same live database and WAL through a read-only mount.
       - fixtures:/source:ro
-    command: ["go", "test", "-count=1", "-v", "./internal/sqlite"]
+    tmpfs:
+      # Force a real disk-full error with a 1 MiB filesystem.
+      - /disk-full:size=1m
+    command: ["go", "test", "-count=1", "-v", "./..."]
 
 volumes:
   fixtures:

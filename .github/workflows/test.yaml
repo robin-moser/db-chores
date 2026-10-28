@@ -1,0 +1,21 @@
+name: Test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test sqlite restore
+        run: |
+          docker compose -f examples/sqlite/compose.yaml \
+            run --build --rm restore-test
