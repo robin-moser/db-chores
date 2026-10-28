@@ -1,0 +1,17 @@
+name: db-chores-sqlite
+
+services:
+  restore-test:
+    build: .
+    working_dir: /src
+    environment:
+      TMPDIR: /writer
+      DB_CHORES_TEST_READONLY_ROOT: /source
+    volumes:
+      - ../..:/src:ro
+      - fixtures:/writer
+      - fixtures:/source:ro
+    command: ["go", "test", "-count=1", "-v", "./internal/sqlite"]
+
+volumes:
+  fixtures:
