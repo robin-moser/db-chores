@@ -25,8 +25,9 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
-	if len(args) != 1 || args[0] != "run-once" {
-		return errors.New("usage: db-chores run-once")
+	once := len(args) == 1 && args[0] == "run-once"
+	if len(args) != 0 && !once {
+		return errors.New("usage: db-chores [run-once]")
 	}
 	if os.Getenv("DB_CHORES_ENGINE") != "sqlite" {
 		return errors.New("DB_CHORES_ENGINE must be sqlite")
@@ -40,11 +41,25 @@ func run(ctx context.Context, args []string) error {
 		return errors.New("DB_CHORES_OUTPUT must name a file")
 	}
 
+	output = filepath.Clean(output)
+	job := func(ctx context.Context) error {
+		return runBackup(ctx, source, output)
+	}
+	if once {
+		return job(ctx)
+	}
+	schedule, zone, err := parseSchedule(os.Getenv("DB_CHORES_CRON"), os.Getenv("DB_CHORES_TZ"))
+	if err != nil {
+		return err
+	}
+	return runScheduled(ctx, schedule, zone, job)
+}
+
+func runBackup(ctx context.Context, source, output string) error {
 	source, err := filepath.EvalSymlinks(source)
 	if err != nil {
 		return fmt.Errorf("resolve SQLite source: %w", err)
 	}
-	output = filepath.Clean(output)
 	if err := protectSource(source, output); err != nil {
 		return err
 	}

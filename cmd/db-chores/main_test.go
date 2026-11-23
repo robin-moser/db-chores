@@ -30,6 +30,8 @@ func TestRunOnce(t *testing.T) {
 			"DB_CHORES_ENGINE=sqlite",
 			"DB_CHORES_SQLITE_PATH="+source,
 			"DB_CHORES_OUTPUT="+output,
+			"DB_CHORES_CRON=unused",
+			"DB_CHORES_TZ=unused",
 		)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
@@ -99,5 +101,34 @@ func TestRunOnce(t *testing.T) {
 		if out, err := run(source, target); err == nil {
 			t.Errorf("accepted unsafe output %q:\n%s", target, out)
 		}
+	}
+}
+
+func TestScheduleConfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("DB_CHORES_ENGINE", "sqlite")
+	t.Setenv("DB_CHORES_SQLITE_PATH", filepath.Join(dir, "source.db"))
+	t.Setenv("DB_CHORES_OUTPUT", filepath.Join(dir, "backup.db"))
+
+	for _, tt := range []struct {
+		name, cron, zone, want string
+	}{
+		{"missing schedule", "", "", "DB_CHORES_CRON"},
+		{"invalid schedule", "61 * * * *", "", "DB_CHORES_CRON"},
+		{"interval", "@every 1h", "", "DB_CHORES_CRON"},
+		{"invalid zone", "0 3 * * *", "Invalid/Zone", "DB_CHORES_TZ"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("DB_CHORES_CRON", tt.cron)
+			t.Setenv("DB_CHORES_TZ", tt.zone)
+			err := run(t.Context(), nil)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("got %v, want error for %s", err, tt.want)
+			}
+		})
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("invalid config touched output directory: %v, %v", entries, err)
 	}
 }
