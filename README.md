@@ -1,41 +1,49 @@
 # db-chores
 
-A database backup sidecar.
+A database backup sidecar. It currently supports SQLite and replaces a single
+backup file after each successful run. A failure before replacement leaves the
+previous backup in place.
 
-## SQLite
+## SQLite sidecar
 
-Build with Go 1.27+ and keep `sqlite3` on `PATH`:
+Use the `backup` service in [compose.yaml](compose.yaml) as a reference for your
+own Compose project. The sample `sqlite` service only seeds a database file. Use
+your application's data mount in its place and drop the demo's `depends_on`.
+The image is `ghcr.io/robin-moser/db-chores:latest` for Linux AMD64 and ARM64.
 
-```sh
-go build -o db-chores ./cmd/db-chores
-export DB_CHORES_ENGINE=sqlite
-export DB_CHORES_SQLITE_PATH=/source/app.db
-export DB_CHORES_OUTPUT=/backups/app.db
-./db-chores run-once
-```
+Mount your application's SQLite directory read-only, including its WAL and SHM
+files if it uses WAL mode. Mount a separate writable directory for backups. The
+image runs as UID/GID `65532`, so it needs read access to the source and write
+access to the destination. The destination filesystem must support file locking
+and atomic rename. Keep the private `.db-chores` directory used for locks and staging.
 
-Mount the live source directory read-only and the existing output directory
-read-write. The output filesystem must support atomic rename and file locking.
-Mount the directory, not the output file. Keep the private `.db-chores` directory
-in the output directory for locks and staging.
-
-To restore, copy the backup to a fresh path and open it with `sqlite3`.
-
-## Schedule backups
-
-Set the same target variables as above and start `db-chores` without arguments:
-
-```sh
-DB_CHORES_CRON='0 3 * * *' DB_CHORES_TZ=Europe/Berlin ./db-chores
-```
-
-`DB_CHORES_CRON` requires five fields: minute, hour, day of month, month, and day
-of week. `DB_CHORES_TZ` is an IANA time zone and defaults to UTC. During daylight
-saving changes, missing local times are skipped and repeated times can run twice.
+| Variable | Value |
+| --- | --- |
+| `DB_CHORES_ENGINE` | `sqlite` |
+| `DB_CHORES_SQLITE_PATH` | Path to the live database, e.g. `/source/app.db` |
+| `DB_CHORES_OUTPUT` | Backup file path, e.g. `/backups/app.db` |
+| `DB_CHORES_CRON` | Five-field cron expression, e.g. `0 3 * * *` for 03:00 daily |
+| `DB_CHORES_TZ` | IANA time zone, e.g. `Europe/Berlin`. Defaults to UTC. |
 
 The service waits for the next match at startup. It skips missed runs and runs
 that overlap another backup. Failures are logged and the service keeps running.
-`SIGTERM` cancels an active backup. `run-once` ignores both schedule settings.
+`SIGTERM` cancels an active backup. During daylight saving changes, missing times
+are skipped and repeated times can run twice.
+
+Set the container command to `run-once` to take one backup and exit. This mode
+ignores the schedule settings. For a local binary, build with Go 1.27 or newer
+using `go build -o db-chores ./cmd/db-chores` and keep `sqlite3` on `PATH`.
+
+## Restore
+
+Copy the backup to a fresh path and check it with `sqlite3`:
+
+```sh
+sqlite3 -readonly restored.db 'PRAGMA quick_check;'
+```
+
+If it prints `ok`, confirm the expected data before switching the application
+to the restored file.
 
 ## Tests
 

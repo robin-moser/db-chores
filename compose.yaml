@@ -1,0 +1,35 @@
+name: db-chores-demo
+
+services:
+  sqlite:
+    image: ghcr.io/robin-moser/db-chores:latest
+    entrypoint: ["sqlite3", "-batch", "-bail"]
+    command:
+      - /source/app.db
+      - |
+        CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, message TEXT);
+        INSERT OR IGNORE INTO notes VALUES (1, 'hello');
+    volumes:
+      # Seed a SQLite file in the same directory the sidecar reads.
+      - sqlite-data:/source
+
+  backup:
+    image: ghcr.io/robin-moser/db-chores:latest
+    depends_on:
+      sqlite:
+        condition: service_completed_successfully
+    environment:
+      DB_CHORES_ENGINE: sqlite
+      DB_CHORES_SQLITE_PATH: /source/app.db
+      DB_CHORES_OUTPUT: /backups/app.db
+      DB_CHORES_CRON: "* * * * *"
+      DB_CHORES_TZ: Europe/Berlin
+    volumes:
+      # Read the database and any SQLite journal files from the same mount.
+      - sqlite-data:/source:ro
+      # Store the backup and its staging files on the same writable filesystem.
+      - sqlite-backups:/backups
+
+volumes:
+  sqlite-data:
+  sqlite-backups:
