@@ -92,7 +92,7 @@ func TestSnapshotFailure(t *testing.T) {
 	t.Run("missing source", func(t *testing.T) {
 		source := filepath.Join(t.TempDir(), "missing.db")
 		err := failedSnapshot(t, testContext(t), source)
-		if !strings.Contains(err.Error(), "unable to open database") {
+		if !errors.Is(err, os.ErrNotExist) {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(source); !errors.Is(err, os.ErrNotExist) {

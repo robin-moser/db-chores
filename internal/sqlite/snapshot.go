@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -23,6 +24,17 @@ func Snapshot(ctx context.Context, source, path string) error {
 	if err != nil {
 		return err
 	}
+	info, err := os.Stat(source)
+	if err != nil {
+		return fmt.Errorf("stat SQLite source: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("SQLite source must be a regular file")
+	}
+	if info.Size() == 0 {
+		return errors.New("SQLite source is empty")
+	}
+
 	path, err = filepath.Abs(path)
 	if err != nil {
 		return err

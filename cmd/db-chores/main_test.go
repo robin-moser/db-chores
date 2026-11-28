@@ -89,6 +89,17 @@ func TestRunOnce(t *testing.T) {
 		t.Fatalf("invalid source changed the backup: %v", err)
 	}
 
+	empty := filepath.Join(dir, "empty.db")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(empty, output); err == nil || !strings.Contains(out, "source is empty") {
+		t.Fatalf("empty source: %v\n%s", err, out)
+	}
+	if data, err := os.ReadFile(output); err != nil || !bytes.Equal(data, last) {
+		t.Fatalf("empty source changed the backup: %v", err)
+	}
+
 	link := filepath.Join(dir, "source alias.db")
 	if err := os.Link(source, link); err != nil {
 		t.Fatal(err)
