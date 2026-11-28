@@ -1,19 +1,35 @@
-name: Publish image
+name: Test and publish
 
-on:
-  push:
-    branches: [main]
+on: [push, pull_request]
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
-  group: ghcr-latest
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test sqlite restore
+        run: |
+          docker compose -f examples/sqlite/compose.yaml \
+            run --build --rm restore-test
+
   publish:
+    needs: restore
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

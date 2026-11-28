@@ -17,7 +17,7 @@ func TestRunOnce(t *testing.T) {
 
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "db-chores")
-	build := exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
+	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", binary, ".")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build db-chores: %v\n%s", err, out)
 	}
