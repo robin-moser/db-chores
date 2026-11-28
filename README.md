@@ -13,9 +13,12 @@ The image is `ghcr.io/robin-moser/db-chores:latest` for Linux AMD64 and ARM64.
 
 Mount your application's SQLite directory read-only, including its WAL and SHM
 files if it uses WAL mode. Mount a separate writable directory for backups. The
-image runs as UID/GID `65532`, so it needs read access to the source and write
-access to the destination. The destination filesystem must support file locking
-and atomic rename. Keep the private `.db-chores` directory used for locks and staging.
+destination filesystem must support file locking and atomic rename.
+
+The image defaults to UID and GID `65532:65532`. To match your mount permissions,
+set `user: "1000:1000"` on the Compose service or pass `--user 1000:1000` to
+`docker run`, replacing the numbers with your UID and GID. Make sure those IDs
+can read the source and write to the backup directory.
 
 | Variable | Value |
 | --- | --- |
